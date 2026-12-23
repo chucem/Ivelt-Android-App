@@ -1,0 +1,49 @@
+# Builds an APK to test on a phone. This branch (test-build) holds only this file; the app's code comes
+# from the branch named in APP_BRANCH. It runs on a push here. After a push to the app's branch, use
+# "Re-run all jobs" on the last run. Download the APK from the run's page, under Artifacts.
+# It's signed with a debug key, so the Play Store version has to be uninstalled first.
+name: Test build
+
+on:
+  push:
+    branches: [test-build]
+
+env:
+  APP_BRANCH: old-font
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.APP_BRANCH }}
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+
+      # The same key every time, so a new test build installs over the last one
+      - uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: debug-keystore
+
+      # The committed local.properties has the SDK path of one computer
+      - name: Point Gradle at this machine's Android SDK
+        run: echo "sdk.dir=$ANDROID_HOME" > local.properties
+
+      - name: Build
+        run: bash ./gradlew assembleDebug --console=plain
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ivelt-test-${{ github.run_number }}
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
